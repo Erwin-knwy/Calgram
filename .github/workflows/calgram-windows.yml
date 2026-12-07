@@ -204,7 +204,10 @@ jobs:
         timeout-minutes: 290
         run: |
           if "%CALGRAM_CONFIG%"=="Debug" (set SKIP=skip-release) else (set SKIP=)
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat %SKIP% silent
+          call %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat %SKIP% silent > %TBUILD%\calgram_libs.log 2>&1
+          set RC=%ERRORLEVEL%
+          type %TBUILD%\calgram_libs.log
+          exit /b %RC%
 
       - name: Free up some disk space.
         if: always() && steps.libs.outcome != 'skipped'
@@ -296,7 +299,15 @@ jobs:
         shell: bash
         run: |
           LOG="$TBUILD/calgram_build.log"
-          [ -f "$LOG" ] || exit 0
+          if [ ! -f "$LOG" ]; then
+            # The libraries failed: the end of their log says which and why.
+            LOG="$TBUILD/calgram_libs.log"
+            [ -f "$LOG" ] || exit 0
+            MSG=$( (grep -aiE "error( [A-Z]+[0-9]+)?:|fatal|FAILED" "$LOG" | tail -25; echo "--- end of the log:"; tail -45 "$LOG") \
+              | cut -c1-300 | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Calgram library errors::${MSG}"
+            exit 0
+          fi
           grep -aiE "error|failed" "$LOG" | grep -aviE "warning|0 error" \
             | awk '!seen[$0]++' | head -40 | cut -c1-400 > errors.txt || true
           MSG=$(sed -e 's/%/%25/g' -e 's/\r//g' errors.txt | awk '{printf "%s%%0A", $0}')
