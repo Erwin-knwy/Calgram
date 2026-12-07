@@ -525,6 +525,8 @@ PRIVATE
     calgram/calgram_leads.h
     calgram/calgram_menu.cpp
     calgram/calgram_menu.h
+    calgram/calgram_panel.cpp
+    calgram/calgram_panel.h
     calgram/calgram_text.cpp
     calgram/calgram_text.h
     chat_helpers/compose/compose_features.h

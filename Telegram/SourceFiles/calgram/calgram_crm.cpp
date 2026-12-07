@@ -58,6 +58,14 @@ public:
 		send(std::move(pending));
 	}
 
+	// Always a fresh one: the CRM takes it for 24 hours.
+	void initData(Fn<void(QString)> done) {
+		_waitingInitData.push_back(std::move(done));
+		if (!_signingIn) {
+			signIn();
+		}
+	}
+
 private:
 	void send(Pending pending) {
 		auto http = QNetworkRequest(
@@ -100,12 +108,18 @@ private:
 		for (auto &pending : base::take(_waiting)) {
 			send(std::move(pending));
 		}
+		for (const auto &done : base::take(_waitingInitData)) {
+			done(initData);
+		}
 	}
 
 	void signInFailed() {
 		_signingIn = false;
 		for (auto &pending : base::take(_waiting)) {
 			pending.done(0, QJsonDocument());
+		}
+		for (const auto &done : base::take(_waitingInitData)) {
+			done(QString());
 		}
 	}
 
@@ -169,6 +183,7 @@ private:
 	const not_null<Main::Session*> _session;
 	QNetworkAccessManager _manager;
 	std::vector<Pending> _waiting;
+	std::vector<Fn<void(QString)>> _waitingInitData;
 	QString _initData;
 	crl::time _initDataAt = 0;
 	bool _signingIn = false;
@@ -211,6 +226,12 @@ void CrmRequest(
 		.body = std::move(body),
 		.done = std::move(done),
 	});
+}
+
+void CrmInitData(
+		not_null<Main::Session*> session,
+		Fn<void(QString)> done) {
+	ClientFor(session).initData(std::move(done));
 }
 
 QString CrmError(int status, const QJsonDocument &json) {

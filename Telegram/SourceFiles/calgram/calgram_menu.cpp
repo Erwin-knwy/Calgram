@@ -7,6 +7,7 @@ See CALGRAM.md.
 #include "calgram/calgram_compose.h"
 #include "calgram/calgram_crm.h"
 #include "calgram/calgram_leads.h"
+#include "calgram/calgram_panel.h"
 #include "data/data_channel.h"
 #include "data/data_user.h"
 #include "data/data_peer_id.h"
@@ -181,6 +182,7 @@ void LoadOpenItems(
 // GET /api/leads/<id>: the lead page's own data.
 void LeadCardBox(
 		not_null<Ui::GenericBox*> box,
+		not_null<Window::SessionController*> controller,
 		int64 leadId,
 		QJsonObject lead) {
 	box->setTitle(lead.value(u"business_name"_q).toString());
@@ -220,7 +222,7 @@ void LeadCardBox(
 			st::boxLabel));
 	}
 	box->addButton(rpl::single(u"Open in CRM"_q), [=] {
-		OpenCrmPage(u"/app/lead/%1"_q.arg(leadId));
+		OpenInCrm(controller, u"/lead/%1"_q.arg(leadId));
 		box->closeBox();
 	});
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
@@ -242,7 +244,7 @@ void ShowLeadCard(
 				strong->showToast(CrmError(status, json));
 				return;
 			}
-			strong->show(Box(LeadCardBox, leadId, json.object()));
+			strong->show(Box(LeadCardBox, strong, leadId, json.object()));
 		});
 }
 
@@ -404,14 +406,16 @@ struct LookTheme {
 	const char *name;
 	bool darkFirst = false;
 };
-constexpr auto kLooks = std::array<LookTheme, 7>{ {
+constexpr auto kLooks = std::array<LookTheme, 9>{ {
 	{ "modern", "Modern", false },
 	{ "classic", "Classic", false },
 	{ "cyberpunk", "Cyberpunk", true },
-	{ "gtavi", "GTA VI", true },
+	{ "gtavi", "GWA VI", true },
 	{ "kurosawa", "Kurosawa", false },
-	{ "ca", "CA", false },
+	{ "ca", "California", false },
 	{ "lumiere", "Lumiere", true },
+	{ "bloodborne", "Yharnam", true },
+	{ "eldenring", "Erdtree", true },
 } };
 
 void LooksBox(not_null<Ui::GenericBox*> box) {
@@ -482,6 +486,17 @@ void AddMainMenuItems(
 	)->setClickedCallback([=] {
 		controller->show(Box(LooksBox));
 	});
+
+	const auto panel = Settings::AddButtonWithIcon(
+		menu,
+		rpl::single(u"CRM panel"_q),
+		st::mainMenuButton,
+		{ &st::menuIconInfo });
+	panel->toggleOn(rpl::single(CrmPanelEnabled()));
+	panel->toggledChanges(
+	) | rpl::on_next([=](bool enabled) {
+		SetCrmPanelEnabled(controller, enabled);
+	}, panel->lifetime());
 
 	const auto mine = Settings::AddButtonWithIcon(
 		menu,
@@ -563,7 +578,7 @@ void FillMessageMenu(
 		const auto number = numbers[i];
 		const auto shown = FormatPhone(number);
 		menu->addAction(u"Search %1 in CRM"_q.arg(shown), [=] {
-			OpenCrmPage(u"/app/search-lead?q="_q + number);
+			OpenInCrm(controller, u"/search-lead?q="_q + number);
 		}, &st::menuIconSearch);
 		menu->addAction(u"Copy %1"_q.arg(number), [=] {
 			QGuiApplication::clipboard()->setText(number);

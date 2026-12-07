@@ -14,5 +14,9 @@
     <file alias="ca-dark.tdesktop-theme">../calgram/ca-dark.tdesktop-theme</file>
     <file alias="lumiere-dark.tdesktop-theme">../calgram/lumiere-dark.tdesktop-theme</file>
     <file alias="lumiere-light.tdesktop-theme">../calgram/lumiere-light.tdesktop-theme</file>
+    <file alias="bloodborne-dark.tdesktop-theme">../calgram/bloodborne-dark.tdesktop-theme</file>
+    <file alias="bloodborne-light.tdesktop-theme">../calgram/bloodborne-light.tdesktop-theme</file>
+    <file alias="eldenring-dark.tdesktop-theme">../calgram/eldenring-dark.tdesktop-theme</file>
+    <file alias="eldenring-light.tdesktop-theme">../calgram/eldenring-light.tdesktop-theme</file>
   </qresource>
 </RCC>

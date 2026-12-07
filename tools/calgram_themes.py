@@ -27,10 +27,12 @@ LOOKS = [  # key, name, the mode the CRM shows first
     ('modern', 'Modern', 'light'),
     ('classic', 'Classic', 'light'),
     ('cyberpunk', 'Cyberpunk', 'dark'),
-    ('gtavi', 'GTA VI', 'dark'),
+    ('gtavi', 'GWA VI', 'dark'),
     ('kurosawa', 'Kurosawa', 'light'),
-    ('ca', 'CA', 'light'),
+    ('ca', 'California', 'light'),
     ('lumiere', 'Lumiere', 'dark'),
+    ('bloodborne', 'Yharnam', 'dark'),
+    ('eldenring', 'Erdtree', 'dark'),
 ]
 NEEDED = ('bg', 'fg', 'card', 'muted', 'chrome', 'accent', 'accent-fg',
           'danger', 'success', 'info')

@@ -38,7 +38,8 @@ It is not made or endorsed by Telegram.
 | "View Thread" on any reply in a group (right-click), opening the whole discussion at that reply | `calgram/calgram_menu.*`, `history/history_inner_widget.cpp` |
 | Right-click in the office group: "Lead details" (a card from `GET /api/leads/<id>`), "Claim this lead" on pool leads (`POST /api/leads/pool/<id>/claim`, same rules as the Leads Pool), "Email request" (types `#email #general`, the address and a greeting as a reply; the agent picks the script and sends), "Remind me..." (`POST /api/agent/followups`; the bot DMs the message's link then) | `calgram/calgram_menu.*` |
 | Main menu: "My open items (3)" shows the count; "Only my leads" fades office posts that aren't yours, don't mention you, don't reply to you and aren't about your leads (remembered between launches) | `calgram/calgram_menu.*`, `calgram/calgram_leads.*`, `window/window_main_menu.cpp`, `history/history_inner_widget.cpp` |
-| Main menu "Look": the CRM's seven Looks (Modern, Classic, Cyberpunk, GTA VI, Kurosawa, CA, Lumiere), each light and dark, as Telegram themes; picking one shows Telegram's usual preview with Apply/Cancel. Made from the CRM's CSS by `tools/calgram_themes.py` (rerun it when the CRM's Looks change) | `Resources/calgram/*.tdesktop-theme`, `Resources/qrc/calgram.qrc`, `tools/`, `calgram/calgram_menu.*`, `CMakeLists.txt` |
+| Main menu "Look": the CRM's nine Looks (Modern, Classic, Cyberpunk, GWA VI, Kurosawa, California, Lumiere, Yharnam, Erdtree), each light and dark, as Telegram themes; picking one shows Telegram's usual preview with Apply/Cancel. Made from the CRM's CSS by `tools/calgram_themes.py` (rerun it when the CRM's Looks change) | `Resources/calgram/*.tdesktop-theme`, `Resources/qrc/calgram.qrc`, `tools/`, `calgram/calgram_menu.*`, `CMakeLists.txt` |
+| The whole CRM in the right column (main menu "CRM panel"): the real web app in Telegram's built-in browser, signed in with the same Telegram-signed data (`/crm/calgram`). It stays open when the chat changes, shows the lead of the thread in the chat, types posts in the group ("Put in chat", never sends), saves its Excel files; lead tags and "Search ... in CRM" open in it. Only `/crm/` pages load there, anything else goes to the browser. The column can be 720px wide (Telegram: 392) | `calgram/calgram_panel.*`, `mainwidget.cpp`, `window/window.style`, `history/view/history_view_chat_section.cpp` |
 | Auto-update and crash reports off (build settings) | `.github/workflows/calgram-windows.yml` |
 
 ## CRM endpoints Calgram uses
@@ -55,6 +56,8 @@ live since CRM commit 5d6538c (2026-11-13):
   script tags for the `#` suggestions.
 - `/crm/app/search-lead?q=<number>` - Search Lead with the number filled
   in (`?number=` works too, for builds before 2026-11-13).
+- `/crm/calgram`, `POST /api/calgram/session`, `GET /api/calgram/thread/<msg id>`
+  and `frontend/src/lib/calgram.svelte.js` - the CRM panel.
 - Existing agent endpoints: `/api/agent/unanswered-mentions`,
   `/api/agent/wrong-emails`, `/api/leads/<id>`,
   `/api/leads/pool/<id>/claim`, `/api/agent/followups`.

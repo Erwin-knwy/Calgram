@@ -35,7 +35,7 @@ columnMinimalWidthLeft: 260px;
 columnMaximalWidthLeft: 540px;
 columnMinimalWidthMain: 380px;
 columnMinimalWidthThird: 292px;
-columnMaximalWidthThird: 392px;
+columnMaximalWidthThird: 720px; // Calgram: 392px, the CRM panel needs more.
 
 adaptiveChatWideWidth: 880px;
 
