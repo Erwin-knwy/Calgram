@@ -92,6 +92,7 @@ struct ScriptTags {
 		u"DNC_list"_q,
 		u"ReceivedCall"_q,
 		u"MissedCall"_q,
+		u"rest"_q,
 	};
 }
 

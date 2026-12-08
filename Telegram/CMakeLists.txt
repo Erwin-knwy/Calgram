@@ -517,6 +517,8 @@ PRIVATE
     calls/calls_video_incoming.h
     calls/calls_window.cpp
     calls/calls_window.h
+    calgram/calgram_actions.cpp
+    calgram/calgram_actions.h
     calgram/calgram_compose.cpp
     calgram/calgram_compose.h
     calgram/calgram_crm.cpp

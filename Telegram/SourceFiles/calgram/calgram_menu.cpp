@@ -4,6 +4,7 @@ See CALGRAM.md.
 */
 #include "calgram/calgram_menu.h"
 
+#include "calgram/calgram_actions.h"
 #include "calgram/calgram_compose.h"
 #include "calgram/calgram_crm.h"
 #include "calgram/calgram_leads.h"
@@ -282,65 +283,6 @@ void ClaimLead(
 	}));
 }
 
-void PrefillEmailRequest(
-		not_null<Window::SessionController*> controller,
-		not_null<HistoryItem*> item,
-		const QString &email,
-		const QString &contact) {
-	const auto first = contact.trimmed().split(' ').value(0);
-	const auto greeting = first.isEmpty()
-		? u"Hello,"_q
-		: (u"Dear "_q + first + ',');
-	PrefillReply(
-		controller,
-		item->history(),
-		item->id,
-		u"#email #general\n\n"_q + email + '\n' + greeting);
-}
-
-void StartEmailRequest(
-		not_null<Window::SessionController*> controller,
-		not_null<HistoryItem*> item,
-		int64 leadId) {
-	static const auto regex = QRegularExpression(
-		u"[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}"_q);
-	const auto match = regex.match(item->originalText().text);
-	if (match.hasMatch()) {
-		PrefillEmailRequest(controller, item, match.captured(0), QString());
-		return;
-	} else if (!leadId) {
-		controller->showToast(u"No email address in this post."_q);
-		return;
-	}
-	const auto weak = base::make_weak(controller);
-	const auto history = item->history();
-	const auto id = item->id;
-	CrmRequest(
-		&history->session(),
-		u"/api/leads/%1"_q.arg(leadId),
-		{},
-		[=](int status, QJsonDocument json) {
-			const auto strong = weak.get();
-			const auto item = history->owner().message(history->peer->id, id);
-			if (!strong || !item) {
-				return;
-			}
-			const auto lead = json.object();
-			const auto email = lead.value(u"email"_q).toString().trimmed();
-			if (status != 200) {
-				strong->showToast(CrmError(status, json));
-			} else if (email.isEmpty()) {
-				strong->showToast(u"This lead has no email address."_q);
-			} else {
-				PrefillEmailRequest(
-					strong,
-					item,
-					email,
-					lead.value(u"contact_name"_q).toString());
-			}
-		});
-}
-
 // POST /api/agent/followups: the same parser as the bot and the CRM.
 void RemindBox(
 		not_null<Ui::GenericBox*> box,
@@ -478,6 +420,8 @@ void AddMainMenuItems(
 		}
 	}));
 
+	AddFollowUpsItem(menu, controller);
+
 	Settings::AddButtonWithIcon(
 		menu,
 		rpl::single(u"Look"_q),
@@ -542,6 +486,7 @@ void FillMessageMenu(
 			PrefillReply(controller, history, id, u"Edited"_q);
 		}, &st::menuIconReply);
 	}
+	FillLeadActions(menu, controller, item);
 	const auto itemId = item->fullId();
 	if (const auto lead = LeadFor(item)) {
 		const auto leadId = lead->id;
@@ -559,13 +504,6 @@ void FillMessageMenu(
 		}
 	}
 	{
-		const auto lead = LeadFor(item);
-		const auto leadId = lead ? lead->id : int64(0);
-		menu->addAction(u"Email request"_q, [=] {
-			if (const auto item = history->owner().message(itemId)) {
-				StartEmailRequest(controller, item, leadId);
-			}
-		}, &st::menuIconEdit);
 		const auto excerpt = item->originalText().text.simplified().left(80);
 		const auto note = excerpt + ' ' + MessageLink(item);
 		menu->addAction(u"Remind me..."_q, [=] {
