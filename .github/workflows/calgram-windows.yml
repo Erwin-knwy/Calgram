@@ -323,6 +323,22 @@ jobs:
           # Get-FileHash Calgram.exe
           sha256sum artifact/Calgram.exe | tee artifact/Calgram.exe.sha256.txt
 
+      # Nobody tries every build by hand: at least it must start and stay up.
+      - name: Does it start?
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\calgram-start"
+          $p = Start-Process "artifact\Calgram.exe" -ArgumentList '-workdir', $dir.FullName -PassThru
+          Start-Sleep 30
+          $p.Refresh()
+          if ($p.HasExited) {
+            Get-ChildItem $dir -Filter log*.txt | Get-Content -Tail 30
+            Write-Host "::error title=Calgram does not start::It exited with code $($p.ExitCode) within 30 seconds."
+            exit 1
+          }
+          Write-Host "Running after 30 seconds: $($p.MainWindowTitle)"
+          Stop-Process $p -Force
+
       # Signed proof, kept by GitHub, that this Calgram.exe came from this
       # commit of the public code. Check it: the repo's Actions ->
       # Attestations page, or `gh attestation verify Calgram.exe -R

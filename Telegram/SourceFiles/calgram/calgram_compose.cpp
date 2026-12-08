@@ -238,11 +238,7 @@ void PrefillReply(
 	history->clearLocalEditDraft(MsgId(), PeerId());
 	history->session().changes().entryUpdated(
 		history,
-		Data::EntryUpdate::Flag::LocalDraftSet);
-	controller->showPeerHistory(
-		history,
-		Window::SectionShow::Way::ClearStack,
-		ShowAtUnreadMsgId);
+		Data::EntryUpdate::Flag::LocalDraftSet); // Shows the chat.
 	controller->window().activate();
 }
 
