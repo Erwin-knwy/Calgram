@@ -2080,6 +2080,10 @@ win_mac:
     cd wallet-engine
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
+win:
+    REM Calgram: serde 1.0.229, which this revision pins exactly, was yanked
+    REM from crates.io, so cargo can't resolve it. 1.0.230 is its fix.
+    powershell -NoProfile -Command "foreach ($f in 'Cargo.toml','bindgen\\wasm\\Cargo.toml') { (Get-Content $f) -replace '=1.0.229','=1.0.230' | Set-Content -Encoding ascii $f }"
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
