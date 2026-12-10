@@ -11,6 +11,8 @@ name: Calgram Windows
 #   - the compiled libraries are saved after every run, even a failed or
 #     timed-out one, so the first (very long) build can finish over
 #     several runs: re-run the workflow and it continues where it stopped.
+#   - a push with no file changes (an empty commit) starts no build here:
+#     use Run workflow, or push a real change.
 
 on:
   workflow_dispatch:
