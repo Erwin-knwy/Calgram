@@ -9,6 +9,7 @@ See CALGRAM.md.
 #include "calgram/calgram_crm.h"
 #include "calgram/calgram_leads.h"
 #include "calgram/calgram_panel.h"
+#include "calgram/calgram_search.h"
 #include "data/data_channel.h"
 #include "data/data_user.h"
 #include "data/data_peer_id.h"
@@ -402,6 +403,8 @@ void ShowOpenItems(not_null<Window::SessionController*> controller) {
 void AddMainMenuItems(
 		not_null<Ui::VerticalLayout*> menu,
 		not_null<Window::SessionController*> controller) {
+	AddSearchMenuItems(menu, controller);
+
 	const auto label = menu->lifetime().make_state<rpl::variable<QString>>(
 		u"My open items"_q);
 	const auto open = Settings::AddButtonWithIcon(
@@ -515,6 +518,9 @@ void FillMessageMenu(
 	for (auto i = 0; i != count; ++i) {
 		const auto number = numbers[i];
 		const auto shown = FormatPhone(number);
+		menu->addAction(u"All discussions of %1"_q.arg(shown), [=] {
+			ShowGroupSearch(controller, number);
+		}, &st::menuIconViewReplies);
 		menu->addAction(u"Search %1 in CRM"_q.arg(shown), [=] {
 			OpenInCrm(controller, u"/search-lead?q="_q + number);
 		}, &st::menuIconSearch);

@@ -41,6 +41,7 @@ It is not made or endorsed by Telegram.
 | Main menu "Look": the CRM's nine Looks (Modern, Classic, Cyberpunk, GWA VI, Kurosawa, California, Lumiere, Yharnam, Erdtree), each light and dark, as Telegram themes; picking one shows Telegram's usual preview with Apply/Cancel. Made from the CRM's CSS by `tools/calgram_themes.py` (rerun it when the CRM's Looks change) | `Resources/calgram/*.tdesktop-theme`, `Resources/qrc/calgram.qrc`, `tools/`, `calgram/calgram_menu.*`, `CMakeLists.txt` |
 | Right-click in the office group, through the CRM's own endpoints and rules. On your own lead: "Log a call" (your most used results, with or without a note), "Change status" (DNC asks first), "Lead note...". On anyone's post: "Email" and "Text" (type the `#email` / `#text` request with the chosen script), "Confirm pick-up" on an offered day and window, "Received a call for Hanna". A discussion with several of your leads asks which one. Posts are only typed, the agent sends. Main menu "Follow-ups due (3)" | `calgram/calgram_actions.*` |
 | A simple everyday CRM in the right column (main menu "CRM panel"): the real web app in Telegram's built-in browser, signed in with the same Telegram-signed data (`/crm/calgram`). It stays open when the chat changes, shows the lead of the thread in the chat, types posts in the group ("Put in chat", never sends), saves its Excel files; lead tags and "Search ... in CRM" open in it. Only `/crm/` pages load there, anything else goes to the browser. The column can be 720px wide (Telegram: 392) | `calgram/calgram_panel.*`, `mainwidget.cpp`, `window/window.style`, `history/view/history_view_chat_section.cpp` |
+| Our own search of the office group: Ctrl+F and the search button there open it (main menu "Search the group" too; "Telegram's own search" is in its Filters). A number in any format, or its last 7+ digits, finds every discussion of it with whose lead it is and Do Not Call; words work as in the CRM's Advanced Search (OR, "exact words", -word). Filters: when, from whom (Me or any agent), kind of post (#email, #text, Good Jobs, pick-up news, calls, #DNC_list, thread starts), only my leads. One result per thread, newest first; a click opens it in its discussion. Right-click a number: "All discussions of (818) 555-1234". Reviewers get main menu "Waiting for review (5)": #email/#text requests from the last 3 days with no answer yet | `calgram/calgram_search.*`, `window/window_session_controller.cpp` (`searchInChat`), `calgram/calgram_menu.cpp` |
 | Auto-update and crash reports off (build settings) | `.github/workflows/calgram-windows.yml` |
 
 ## CRM endpoints Calgram uses
@@ -59,7 +60,8 @@ live since CRM commit 5d6538c (2026-11-13):
   in (`?number=` works too, for builds before 2026-11-13).
 - `/crm/calgram`, `POST /api/calgram/session`, `GET /api/calgram/thread/<msg id>`
   and `frontend/src/lib/calgram.svelte.js` - the CRM panel.
-- Existing agent endpoints: `/api/agent/unanswered-mentions`,
+- `POST /api/calgram/search` and `GET /api/calgram/review-queue` (managers and email senders) - the group search and the reviewers' queue (`core/calgram_search.py`).
+- Existing agent endpoints: `/api/agents/roster`, `/api/agent/unanswered-mentions`,
   `/api/agent/wrong-emails`, `/api/leads/<id>`,
   `/api/leads/pool/<id>/claim`, `/api/agent/followups`.
 
