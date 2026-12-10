@@ -83,6 +83,8 @@ the run's *Artifacts*. The first build compiles all of Telegram's
 libraries and can take longer than GitHub's 6-hour limit; just re-run it,
 and it continues where it stopped.
 
+Since 2026-12-10 the build also changes `wallet-engine`'s exact `serde = "=1.0.229"` to `=1.0.230` (`Telegram/build/prepare/prepare.py`, stage `wallet-engine`): 1.0.229 was yanked from crates.io, so a fresh `tdesktop_rust` build failed. Drop this once Telegram repins wallet-engine.
+
 GitHub's free Windows machines need four workarounds, all in the
 workflow - keep them: MSYS2's `pacman-key` reads a `CONFIG` variable (ours
 is `CALGRAM_CONFIG`); Release installs ATL for the v14.44 toolset
