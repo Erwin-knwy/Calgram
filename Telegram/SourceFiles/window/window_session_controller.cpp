@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "apiwrap.h"
+#include "calgram/calgram_search.h" // Calgram
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
 #include "boxes/peers/add_bot_to_chat_box.h"
@@ -1657,6 +1658,9 @@ void SessionNavigation::showPollResults(
 void SessionNavigation::searchInChat(
 		Dialogs::Key inChat,
 		PeerData *searchFrom) {
+	if (Calgram::OpenOwnSearch(parentController(), inChat, searchFrom)) {
+		return; // Calgram: the office group opens our own search.
+	}
 	searchMessages(QString(), inChat, searchFrom);
 }
 
