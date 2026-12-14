@@ -1,0 +1,53 @@
+name: Calgram test release
+
+# Puts the newest successful test build of a feature branch on the
+# Releases page as a pre-release: a public download, no GitHub login, for
+# Erwin and the agents to try. It is never marked Latest, so the agents'
+# link (releases/latest) keeps pointing at the last real Release build.
+# Nothing is compiled here; it reuses the build's own Calgram.exe.
+#
+# To publish one: set TEST_BRANCH below and push to a publish/... branch.
+
+on:
+  push:
+    branches: ['publish/**']
+
+env:
+  TEST_BRANCH: feature/crm-panel
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the pre-release
+      actions: read     # download the build's files
+    steps:
+      - name: Publish the newest test build.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r RUN SHA < <(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow calgram-windows.yml --branch "$TEST_BRANCH" \
+            --status success --limit 1 --json databaseId,headSha \
+            --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          SHORT=${SHA::7}
+          TAG="calgram-test-$SHORT"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Already published: $TAG"
+            exit 0
+          fi
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir artifact
+          mkdir -p out
+          find artifact -type f -exec cp {} out/ \;
+          ls -la out
+          ZIP="Calgram-test-$SHORT.zip"
+          (cd out && zip -q "../$ZIP" *)
+          SHA256=$(cut -d' ' -f1 out/Calgram.exe.sha256.txt)
+          gh release create "$TAG" "$ZIP" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "Calgram test $SHORT" \
+            --prerelease --latest=false \
+            --notes "Test build, not the agents' version yet. Built by GitHub from commit $SHA (run $RUN). Download the zip, unzip it and run Calgram.exe. Calgram.exe fingerprint (SHA256): $SHA256"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
