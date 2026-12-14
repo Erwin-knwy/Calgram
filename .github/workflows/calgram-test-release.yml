@@ -1,53 +1,33 @@
-name: Calgram test release
+name: Calgram releases cleanup
 
-# Puts the newest successful test build of a feature branch on the
-# Releases page as a pre-release: a public download, no GitHub login, for
-# Erwin and the agents to try. It is never marked Latest, so the agents'
-# link (releases/latest) keeps pointing at the last real Release build.
-# Nothing is compiled here; it reuses the build's own Calgram.exe.
-#
-# To publish one: set TEST_BRANCH below and push to a publish/... branch.
+# Erwin (2026-12-14): Calgram builds must not be public downloads. Agents
+# get them from the CRM, behind its login. This removes the public
+# releases named below (and their tags). Push to a publish/... branch to
+# run it.
 
 on:
   push:
     branches: ['publish/**']
 
 env:
-  TEST_BRANCH: feature/crm-panel
+  REMOVE: calgram-test-6bcca19
 
 jobs:
-  publish:
+  remove:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # create the pre-release
-      actions: read     # download the build's files
+      contents: write
     steps:
-      - name: Publish the newest test build.
+      - name: Remove the public releases.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          read -r RUN SHA < <(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow calgram-windows.yml --branch "$TEST_BRANCH" \
-            --status success --limit 1 --json databaseId,headSha \
-            --jq '.[0] | "\(.databaseId) \(.headSha)"')
-          SHORT=${SHA::7}
-          TAG="calgram-test-$SHORT"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Already published: $TAG"
-            exit 0
-          fi
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir artifact
-          mkdir -p out
-          find artifact -type f -exec cp {} out/ \;
-          ls -la out
-          ZIP="Calgram-test-$SHORT.zip"
-          (cd out && zip -q "../$ZIP" *)
-          SHA256=$(cut -d' ' -f1 out/Calgram.exe.sha256.txt)
-          gh release create "$TAG" "$ZIP" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SHA" \
-            --title "Calgram test $SHORT" \
-            --prerelease --latest=false \
-            --notes "Test build, not the agents' version yet. Built by GitHub from commit $SHA (run $RUN). Download the zip, unzip it and run Calgram.exe. Calgram.exe fingerprint (SHA256): $SHA256"
-          echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          for tag in $REMOVE; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              echo "Removed $tag"
+            else
+              echo "Not there: $tag"
+            fi
+          done
