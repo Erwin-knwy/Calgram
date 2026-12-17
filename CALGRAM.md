@@ -74,14 +74,29 @@ live since CRM commit 5d6538c (2026-11-13):
 
 GitHub builds Calgram for free: **Actions -> Calgram Windows -> Run
 workflow** - or just push: a push to `calgram` builds **Release** (what
-agents get), a push to a `feature/...` branch builds Debug.
-A Release build of `calgram` is also published on the repo's **Releases**
-page as `Calgram-<commit>.zip`, newest marked Latest. Anyone can download
-it there without a GitHub login; that's the link to give agents:
-https://github.com/Erwin-knwy/Calgram/releases/latest The result is `Calgram.exe` under
-the run's *Artifacts*. The first build compiles all of Telegram's
-libraries and can take longer than GitHub's 6-hour limit; just re-run it,
-and it continues where it stopped.
+agents get), a push to a `feature/...` branch builds Debug. The result is
+`Calgram.exe` under the run's *Artifacts* (needs a GitHub login).
+
+**Builds are never public** (Erwin, 2026-12-14: a company app, the group's
+and users' data must not leak). Nothing is published on the Releases page.
+Agents get a build from the CRM only: the zip goes into the CRM server's
+`data/calgram/` folder and agents download it from the CRM sidebar's
+**Download Calgram** (signed-in agents only). The steps are in the CRM
+repo's `CALGRAM.md`.
+
+The first build compiles all of Telegram's libraries and can take longer
+than GitHub's 6-hour limit; just re-run it, and it continues where it
+stopped.
+
+**Library caches.** GitHub drops a cache after 7 days unused; the next
+build then rebuilds every library (hours). The cache key is the hash of
+`prepare.py` + the SDK + Debug/Release, so a `prepare.py` edit means a full
+rebuild too. A branch sees its own caches and `calgram`'s, so build on
+`calgram` or a branch made from it. Scheduled runs on `calgram` (Mon/Thu
+Debug, Tue/Fri Release, 10:23 UTC) build only the libraries: a quick
+no-op while the caches are warm, a rebuild that continues over runs when
+they've expired. Every build frees disk space on C: first (a fresh Debug
+library build ran out of disk on `tg_owt` without it).
 
 Since 2026-12-10 the build also changes `wallet-engine`'s exact `serde = "=1.0.229"` to `=1.0.230` (`Telegram/build/prepare/prepare.py`, stage `wallet-engine`): 1.0.229 was yanked from crates.io, so a fresh `tdesktop_rust` build failed. Drop this once Telegram repins wallet-engine.
 
