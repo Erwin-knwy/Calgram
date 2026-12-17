@@ -6,6 +6,7 @@ See CALGRAM.md.
 
 #include "base/timer.h"
 #include "calgram/calgram_crm.h"
+#include "calgram/calgram_panel.h"
 #include "data/data_session.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -133,10 +134,10 @@ private:
 			return;
 		}
 		const auto &lead = i->second.lead;
-		if (lead.id) {
-			OpenCrmPage(u"/app/lead/%1"_q.arg(lead.id));
-		} else if (const auto controller
-				= HistoryView::ExtractController(context)) {
+		const auto controller = HistoryView::ExtractController(context);
+		if (lead.id && controller) {
+			OpenInCrm(controller, u"/lead/%1"_q.arg(lead.id));
+		} else if (controller) {
 			controller->showToast(
 				lead.owner + u"'s lead - only they can open it."_q);
 		}

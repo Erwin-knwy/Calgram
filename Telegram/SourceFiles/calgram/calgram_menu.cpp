@@ -4,9 +4,12 @@ See CALGRAM.md.
 */
 #include "calgram/calgram_menu.h"
 
+#include "calgram/calgram_actions.h"
 #include "calgram/calgram_compose.h"
 #include "calgram/calgram_crm.h"
 #include "calgram/calgram_leads.h"
+#include "calgram/calgram_panel.h"
+#include "calgram/calgram_search.h"
 #include "data/data_channel.h"
 #include "data/data_user.h"
 #include "data/data_peer_id.h"
@@ -181,6 +184,7 @@ void LoadOpenItems(
 // GET /api/leads/<id>: the lead page's own data.
 void LeadCardBox(
 		not_null<Ui::GenericBox*> box,
+		not_null<Window::SessionController*> controller,
 		int64 leadId,
 		QJsonObject lead) {
 	box->setTitle(lead.value(u"business_name"_q).toString());
@@ -220,7 +224,7 @@ void LeadCardBox(
 			st::boxLabel));
 	}
 	box->addButton(rpl::single(u"Open in CRM"_q), [=] {
-		OpenCrmPage(u"/app/lead/%1"_q.arg(leadId));
+		OpenInCrm(controller, u"/lead/%1"_q.arg(leadId));
 		box->closeBox();
 	});
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
@@ -242,7 +246,7 @@ void ShowLeadCard(
 				strong->showToast(CrmError(status, json));
 				return;
 			}
-			strong->show(Box(LeadCardBox, leadId, json.object()));
+			strong->show(Box(LeadCardBox, strong, leadId, json.object()));
 		});
 }
 
@@ -278,65 +282,6 @@ void ClaimLead(
 		},
 		.confirmText = u"Claim"_q,
 	}));
-}
-
-void PrefillEmailRequest(
-		not_null<Window::SessionController*> controller,
-		not_null<HistoryItem*> item,
-		const QString &email,
-		const QString &contact) {
-	const auto first = contact.trimmed().split(' ').value(0);
-	const auto greeting = first.isEmpty()
-		? u"Hello,"_q
-		: (u"Dear "_q + first + ',');
-	PrefillReply(
-		controller,
-		item->history(),
-		item->id,
-		u"#email #general\n\n"_q + email + '\n' + greeting);
-}
-
-void StartEmailRequest(
-		not_null<Window::SessionController*> controller,
-		not_null<HistoryItem*> item,
-		int64 leadId) {
-	static const auto regex = QRegularExpression(
-		u"[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}"_q);
-	const auto match = regex.match(item->originalText().text);
-	if (match.hasMatch()) {
-		PrefillEmailRequest(controller, item, match.captured(0), QString());
-		return;
-	} else if (!leadId) {
-		controller->showToast(u"No email address in this post."_q);
-		return;
-	}
-	const auto weak = base::make_weak(controller);
-	const auto history = item->history();
-	const auto id = item->id;
-	CrmRequest(
-		&history->session(),
-		u"/api/leads/%1"_q.arg(leadId),
-		{},
-		[=](int status, QJsonDocument json) {
-			const auto strong = weak.get();
-			const auto item = history->owner().message(history->peer->id, id);
-			if (!strong || !item) {
-				return;
-			}
-			const auto lead = json.object();
-			const auto email = lead.value(u"email"_q).toString().trimmed();
-			if (status != 200) {
-				strong->showToast(CrmError(status, json));
-			} else if (email.isEmpty()) {
-				strong->showToast(u"This lead has no email address."_q);
-			} else {
-				PrefillEmailRequest(
-					strong,
-					item,
-					email,
-					lead.value(u"contact_name"_q).toString());
-			}
-		});
 }
 
 // POST /api/agent/followups: the same parser as the bot and the CRM.
@@ -404,14 +349,16 @@ struct LookTheme {
 	const char *name;
 	bool darkFirst = false;
 };
-constexpr auto kLooks = std::array<LookTheme, 7>{ {
+constexpr auto kLooks = std::array<LookTheme, 9>{ {
 	{ "modern", "Modern", false },
 	{ "classic", "Classic", false },
 	{ "cyberpunk", "Cyberpunk", true },
-	{ "gtavi", "GTA VI", true },
+	{ "gtavi", "GWA VI", true },
 	{ "kurosawa", "Kurosawa", false },
-	{ "ca", "CA", false },
+	{ "ca", "California", false },
 	{ "lumiere", "Lumiere", true },
+	{ "bloodborne", "Yharnam", true },
+	{ "eldenring", "Erdtree", true },
 } };
 
 void LooksBox(not_null<Ui::GenericBox*> box) {
@@ -456,6 +403,8 @@ void ShowOpenItems(not_null<Window::SessionController*> controller) {
 void AddMainMenuItems(
 		not_null<Ui::VerticalLayout*> menu,
 		not_null<Window::SessionController*> controller) {
+	AddSearchMenuItems(menu, controller);
+
 	const auto label = menu->lifetime().make_state<rpl::variable<QString>>(
 		u"My open items"_q);
 	const auto open = Settings::AddButtonWithIcon(
@@ -474,6 +423,8 @@ void AddMainMenuItems(
 		}
 	}));
 
+	AddFollowUpsItem(menu, controller);
+
 	Settings::AddButtonWithIcon(
 		menu,
 		rpl::single(u"Look"_q),
@@ -482,6 +433,17 @@ void AddMainMenuItems(
 	)->setClickedCallback([=] {
 		controller->show(Box(LooksBox));
 	});
+
+	const auto panel = Settings::AddButtonWithIcon(
+		menu,
+		rpl::single(u"CRM panel"_q),
+		st::mainMenuButton,
+		{ &st::menuIconInfo });
+	panel->toggleOn(rpl::single(CrmPanelEnabled()));
+	panel->toggledChanges(
+	) | rpl::on_next([=](bool enabled) {
+		SetCrmPanelEnabled(controller, enabled);
+	}, panel->lifetime());
 
 	const auto mine = Settings::AddButtonWithIcon(
 		menu,
@@ -527,6 +489,7 @@ void FillMessageMenu(
 			PrefillReply(controller, history, id, u"Edited"_q);
 		}, &st::menuIconReply);
 	}
+	FillLeadActions(menu, controller, item);
 	const auto itemId = item->fullId();
 	if (const auto lead = LeadFor(item)) {
 		const auto leadId = lead->id;
@@ -544,13 +507,6 @@ void FillMessageMenu(
 		}
 	}
 	{
-		const auto lead = LeadFor(item);
-		const auto leadId = lead ? lead->id : int64(0);
-		menu->addAction(u"Email request"_q, [=] {
-			if (const auto item = history->owner().message(itemId)) {
-				StartEmailRequest(controller, item, leadId);
-			}
-		}, &st::menuIconEdit);
 		const auto excerpt = item->originalText().text.simplified().left(80);
 		const auto note = excerpt + ' ' + MessageLink(item);
 		menu->addAction(u"Remind me..."_q, [=] {
@@ -562,8 +518,11 @@ void FillMessageMenu(
 	for (auto i = 0; i != count; ++i) {
 		const auto number = numbers[i];
 		const auto shown = FormatPhone(number);
+		menu->addAction(u"All discussions of %1"_q.arg(shown), [=] {
+			ShowGroupSearch(controller, number);
+		}, &st::menuIconViewReplies);
 		menu->addAction(u"Search %1 in CRM"_q.arg(shown), [=] {
-			OpenCrmPage(u"/app/search-lead?q="_q + number);
+			OpenInCrm(controller, u"/search-lead?q="_q + number);
 		}, &st::menuIconSearch);
 		menu->addAction(u"Copy %1"_q.arg(number), [=] {
 			QGuiApplication::clipboard()->setText(number);

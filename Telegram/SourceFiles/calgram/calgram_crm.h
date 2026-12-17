@@ -32,6 +32,12 @@ void CrmRequest(
 	QByteArray body,
 	Fn<void(int status, QJsonDocument json)> done);
 
+// The Telegram-signed sign-in itself, for the CRM panel. Empty if it
+// failed.
+void CrmInitData(
+	not_null<Main::Session*> session,
+	Fn<void(QString)> done);
+
 // Opens a CRM page, such as "/app/lead/12", in the browser.
 void OpenCrmPage(const QString &path);
 

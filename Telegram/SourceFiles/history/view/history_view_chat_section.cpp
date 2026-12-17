@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_chat_section.h"
 
 #include "calgram/calgram_compose.h" // Calgram
+#include "calgram/calgram_panel.h" // Calgram
 #include "history/admin_log/history_admin_log_section.h"
 #include "history/view/controls/history_view_top_controls.h"
 #include "history/view/controls/history_view_bottom_controls.h"
@@ -1070,6 +1071,7 @@ ChatWidget::ChatWidget(
 }
 
 ChatWidget::~ChatWidget() {
+	Calgram::CrmThreadHidden(controller(), _repliesRootId); // Calgram
 	if (_inner) {
 		_inner->setAboutView(nullptr);
 	}
@@ -4775,6 +4777,7 @@ void ChatWidget::showAnimatedHook(
 }
 
 void ChatWidget::showFinishedHook() {
+	Calgram::CrmThreadShown(controller(), _history, _repliesRootId); // Calgram
 	_topBar->setAnimatingMode(false);
 	const auto replaced = _bottom->hasOpenChatButton()
 		|| _bottom->hasAboutHiddenAuthor()

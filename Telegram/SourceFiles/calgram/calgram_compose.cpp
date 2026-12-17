@@ -92,6 +92,7 @@ struct ScriptTags {
 		u"DNC_list"_q,
 		u"ReceivedCall"_q,
 		u"MissedCall"_q,
+		u"rest"_q,
 	};
 }
 
@@ -208,6 +209,20 @@ void PrefillReply(
 		not_null<History*> history,
 		MsgId replyTo,
 		const QString &text) {
+	const auto old = history->localDraft(MsgId(), PeerId());
+	const auto typed = old ? old->textWithTags.text.trimmed() : QString();
+	if (!typed.isEmpty() && typed != text.trimmed()) {
+		controller->show(Ui::MakeConfirmBox({
+			.text = u"Replace the message you've already typed?"_q,
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				history->clearLocalDraft(MsgId(), PeerId());
+				PrefillReply(controller, history, replyTo, text);
+			},
+			.confirmText = u"Replace"_q,
+		}));
+		return;
+	}
 	const auto peerId = history->peer->id;
 	auto cursor = MessageCursor();
 	cursor.position = cursor.anchor = int(text.size());
@@ -224,11 +239,7 @@ void PrefillReply(
 	history->clearLocalEditDraft(MsgId(), PeerId());
 	history->session().changes().entryUpdated(
 		history,
-		Data::EntryUpdate::Flag::LocalDraftSet);
-	controller->showPeerHistory(
-		history,
-		Window::SectionShow::Way::ClearStack,
-		ShowAtUnreadMsgId);
+		Data::EntryUpdate::Flag::LocalDraftSet); // Shows the chat.
 	controller->window().activate();
 }
 

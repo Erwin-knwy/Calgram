@@ -517,6 +517,8 @@ PRIVATE
     calls/calls_video_incoming.h
     calls/calls_window.cpp
     calls/calls_window.h
+    calgram/calgram_actions.cpp
+    calgram/calgram_actions.h
     calgram/calgram_compose.cpp
     calgram/calgram_compose.h
     calgram/calgram_crm.cpp
@@ -525,6 +527,10 @@ PRIVATE
     calgram/calgram_leads.h
     calgram/calgram_menu.cpp
     calgram/calgram_menu.h
+    calgram/calgram_panel.cpp
+    calgram/calgram_panel.h
+    calgram/calgram_search.cpp
+    calgram/calgram_search.h
     calgram/calgram_text.cpp
     calgram/calgram_text.h
     chat_helpers/compose/compose_features.h

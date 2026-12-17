@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/tabbed_selector.h" // TabbedSelector::refreshStickers
 #include "chat_helpers/message_field.h"
 #include "info/info_memento.h"
+#include "calgram/calgram_panel.h" // Calgram
 #include "apiwrap.h"
 #include "dialogs/dialogs_widget.h"
 #include "history/history_widget.h"
@@ -2416,6 +2417,9 @@ bool MainWidget::showBackFromStack(const SectionShow &params) {
 			sectionItem->takeMemento(),
 			params.withWay(SectionShow::Way::Backward));
 	}
+	if (Calgram::IsCrmPanel(_thirdSection.data())) { // Calgram
+		_thirdSectionFromStack = nullptr;
+	}
 	if (_thirdSectionFromStack && _thirdSection) {
 		_controller->showSection(
 			base::take(_thirdSectionFromStack),
@@ -2719,7 +2723,9 @@ void MainWidget::updateControlsGeometry() {
 					}
 				} else if (Core::App().settings().thirdSectionInfoEnabled()) {
 					_controller->showSection(
-						(thread->asTopic()
+						(Calgram::CrmPanelWanted(_controller) // Calgram
+							? Calgram::CrmPanelMemento(_controller)
+							: thread->asTopic()
 							? std::make_shared<Info::Memento>(
 								thread->asTopic())
 							: thread->asSublist()
@@ -2984,7 +2990,9 @@ bool MainWidget::saveThirdSectionToStackBack() const {
 auto MainWidget::thirdSectionForCurrentMainSection(
 	Dialogs::Key key)
 -> std::shared_ptr<Window::SectionMemento> {
-	if (_thirdSectionFromStack) {
+	if (Calgram::CrmPanelWanted(_controller)) { // Calgram
+		return Calgram::CrmPanelMemento(_controller);
+	} else if (_thirdSectionFromStack) {
 		return std::move(_thirdSectionFromStack);
 	} else if (const auto topic = key.topic()) {
 		return std::make_shared<Info::Memento>(topic);
@@ -3002,6 +3010,10 @@ auto MainWidget::thirdSectionForCurrentMainSection(
 void MainWidget::updateThirdColumnToCurrentChat(
 		Dialogs::Key key,
 		bool canWrite) {
+	if (Calgram::IsCrmPanel(_thirdSection.data())) { // Calgram
+		_thirdSectionFromStack = nullptr;
+		return;
+	}
 	auto saveOldThirdSection = [&] {
 		if (saveThirdSectionToStackBack()) {
 			_stack.back()->setThirdSectionMemento(
