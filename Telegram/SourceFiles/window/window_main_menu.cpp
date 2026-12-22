@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu.h"
 
 #include "calgram/calgram_menu.h" // Calgram
+#include "calgram/calgram_theme.h" // Calgram
 #include "apiwrap.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
@@ -781,10 +782,17 @@ void MainMenu::setupMenu() {
 		tr::lng_menu_night_mode(),
 		{ &st::menuIconNightMode }
 	)->toggleOn(_nightThemeSwitches.events_starting_with(
-		Window::Theme::IsNightMode()
+		Calgram::CrmDark(controller).value_or( // Calgram
+			Window::Theme::IsNightMode())
 	));
 	_nightThemeToggle->toggledChanges(
 	) | rpl::filter([=](bool night) {
+		// Calgram: the CRM's Light or Dark, changed there and followed here.
+		if (Calgram::SetCrmDark(controller, night, crl::guard(this, [=] {
+			_nightThemeSwitches.fire(!night);
+		}))) {
+			return false;
+		}
 		return (night != Window::Theme::IsNightMode());
 	}) | rpl::on_next([=](bool night) {
 		if (Window::Theme::Background()->editingTheme()) {

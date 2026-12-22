@@ -31,6 +31,7 @@ namespace {
 constexpr auto kOfficeChannelId = uint64(1890609315);
 constexpr auto kSignInMaxAge = crl::time(20 * 3600 * 1000); // CRM: 24 h
 constexpr auto kTimeout = 15 * 1000;
+constexpr auto kSilenceTimeout = 60 * 1000; // The CRM speaks every 25 s.
 
 struct Pending {
 	QString path;
@@ -64,6 +65,38 @@ public:
 		if (!_signingIn) {
 			signIn();
 		}
+	}
+
+	void listen(Fn<void(QJsonObject)> event, Fn<void()> closed) {
+		if (_initData.isEmpty()) {
+			closed();
+			return;
+		}
+		auto http = QNetworkRequest(
+			QUrl(QString::fromLatin1(kCrmUrl) + u"/api/events"_q));
+		http.setRawHeader("User-Agent", "Calgram");
+		http.setRawHeader("Authorization", "tma " + _initData.toUtf8());
+		http.setRawHeader("Accept", "text/event-stream");
+		http.setRawHeader("Accept-Encoding", "identity");
+		http.setTransferTimeout(kSilenceTimeout);
+		const auto reply = _manager.get(http);
+		const auto received = std::make_shared<QByteArray>();
+		QObject::connect(reply, &QNetworkReply::readyRead, &_manager, [=] {
+			received->append(reply->readAll());
+			for (auto end = received->indexOf('\n')
+				; end >= 0
+				; end = received->indexOf('\n')) {
+				const auto line = received->left(end).trimmed();
+				received->remove(0, end + 1);
+				if (line.startsWith("data: ")) {
+					event(QJsonDocument::fromJson(line.mid(6)).object());
+				}
+			}
+		});
+		QObject::connect(reply, &QNetworkReply::finished, &_manager, [=] {
+			reply->deleteLater();
+			closed();
+		});
 	}
 
 private:
@@ -226,6 +259,13 @@ void CrmRequest(
 		.body = std::move(body),
 		.done = std::move(done),
 	});
+}
+
+void CrmListen(
+		not_null<Main::Session*> session,
+		Fn<void(QJsonObject event)> event,
+		Fn<void()> closed) {
+	ClientFor(session).listen(std::move(event), std::move(closed));
 }
 
 void CrmInitData(

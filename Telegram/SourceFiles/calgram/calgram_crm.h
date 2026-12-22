@@ -7,6 +7,7 @@ See CALGRAM.md.
 #include "data/data_peer_id.h"
 
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 
 class HistoryItem;
 class PeerData;
@@ -31,6 +32,15 @@ void CrmRequest(
 	const QString &path,
 	QByteArray body,
 	Fn<void(int status, QJsonDocument json)> done);
+
+// The CRM's live events, such as {"kind": "me"} when this agent's look
+// changed. `event` runs for each one until the connection ends, then
+// `closed` (also when it never opened). Signs in with what CrmRequest got,
+// so make a request first.
+void CrmListen(
+	not_null<Main::Session*> session,
+	Fn<void(QJsonObject event)> event,
+	Fn<void()> closed);
 
 // The Telegram-signed sign-in itself, for the CRM panel. Empty if it
 // failed.

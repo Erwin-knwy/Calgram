@@ -533,6 +533,8 @@ PRIVATE
     calgram/calgram_search.h
     calgram/calgram_text.cpp
     calgram/calgram_text.h
+    calgram/calgram_theme.cpp
+    calgram/calgram_theme.h
     chat_helpers/compose/compose_features.h
     chat_helpers/compose/compose_show.cpp
     chat_helpers/compose/compose_show.h
@@ -2681,7 +2683,6 @@ PRIVATE
     qrc/telegram/telegram.qrc
     qrc/telegram/sounds.qrc
     qrc/telegram/tgw.qrc
-    qrc/calgram.qrc
     winrc/Telegram.rc
     winrc/Telegram.manifest
     langs/lang.strings

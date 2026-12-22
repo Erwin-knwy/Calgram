@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
 
+#include "calgram/calgram_theme.h" // Calgram
 #include "settings/settings_common_session.h"
 
 #include "base/timer_rpl.h"
@@ -1224,9 +1225,15 @@ void BuildSupportSection(SectionBuilder &builder) {
 }
 
 void BuildChatSectionContent(SectionBuilder &builder) {
-	BuildThemeOptionsSection(builder);
+	// Calgram: no theme pickers, the window wears the agent's CRM look.
+	const auto own = !Calgram::HasCrmTheme(builder.controller());
+	if (own) {
+		BuildThemeOptionsSection(builder);
+	}
 	BuildThemeSettingsSection(builder);
-	BuildCloudThemesSection(builder);
+	if (own) {
+		BuildCloudThemesSection(builder);
+	}
 	BuildChatBackgroundSection(builder);
 	BuildChatListQuickActionSection(builder);
 	BuildStickersEmojiSection(builder);
@@ -2479,7 +2486,8 @@ void SetupThemeSettings(
 		st::settingsColorButton);
 
 	const auto settings = &Core::App().settings();
-	if (settings->systemDarkMode().has_value()) {
+	if (settings->systemDarkMode().has_value()
+		&& !Calgram::HasCrmTheme(controller)) { // Calgram
 		auto label = settings->systemDarkModeEnabledValue(
 		) | rpl::map([=](bool enabled) {
 			return enabled

@@ -48,7 +48,7 @@ struct Status {
 };
 
 // The CRM's LEAD_STATUS_LABELS, in its order.
-constexpr auto kStatuses = std::array<Status, 21>{ {
+constexpr auto kStatuses = std::array<Status, 22>{ {
 	{ "pending", "Pending" },
 	{ "pickup_done", "Pick-up Done" },
 	{ "potential", "Potential" },
@@ -68,6 +68,7 @@ constexpr auto kStatuses = std::array<Status, 21>{ {
 	{ "fax_line", "Fax Line" },
 	{ "forbidden", "Forbidden (Carrier Error)" },
 	{ "out_of_service", "Out of Service" },
+	{ "wrong_number", "Wrong Number" },
 	{ "dnc", "DNC" },
 	{ "others", "Others" },
 } };

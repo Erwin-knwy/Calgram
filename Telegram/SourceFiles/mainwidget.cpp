@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/message_field.h"
 #include "info/info_memento.h"
 #include "calgram/calgram_panel.h" // Calgram
+#include "calgram/calgram_theme.h" // Calgram
 #include "apiwrap.h"
 #include "dialogs/dialogs_widget.h"
 #include "history/history_widget.h"
@@ -288,6 +289,8 @@ MainWidget::MainWidget(
 	: nullptr)
 , _playerPlaylist(this, _controller)
 , _changelogs(Core::Changelogs::Create(&controller->session())) {
+	Calgram::FollowCrmTheme(&controller->session()); // Calgram
+
 	if (_dialogs) {
 		setupConnectingWidget();
 	}
