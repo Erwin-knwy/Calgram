@@ -89,22 +89,28 @@ than GitHub's 6-hour limit; just re-run it, and it continues where it
 stopped.
 
 **Library caches.** GitHub drops a cache after 7 days unused; the next
-build then rebuilds every library (hours). The cache key is the hash of
-`prepare.py` + the SDK + Debug/Release, so a `prepare.py` edit means a full
-rebuild too. A branch sees its own caches and `calgram`'s, so build on
-`calgram` or a branch made from it. Scheduled runs on `calgram` (Mon/Thu
-Debug, Tue/Fri Release, 10:23 UTC) build only the libraries: a quick
-no-op while the caches are warm, a rebuild that continues over runs when
-they've expired. Every build frees disk space on C: first (a fresh Debug
-library build ran out of disk on `tg_owt` without it).
+build then rebuilds every library (hours). The cache name is Debug/Release
++ the SDK (Qt's also has its version), and `prepare.py` keeps a key per
+library, so an edit to `prepare.py` rebuilds only the libraries it changes.
+A branch sees its own caches and `calgram`'s, so make new branches from
+`calgram`. Scheduled runs on `calgram` (Mon/Thu Debug, Tue/Fri Release,
+10:23 UTC or later) build only the libraries: a quick no-op while the
+caches are warm, a rebuild that continues over runs when they've expired.
+When a build's libraries took over 2.5 hours, it stops after saving them
+and starts a new run for the app by itself, to stay under the 6 hours.
 
-Since 2026-12-10 the build also changes `wallet-engine`'s exact `serde = "=1.0.229"` to `=1.0.230` (`Telegram/build/prepare/prepare.py`, stage `wallet-engine`): 1.0.229 was yanked from crates.io, so a fresh `tdesktop_rust` build failed. Drop this once Telegram repins wallet-engine.
+The build also changes `wallet-engine`'s exact `serde = "=1.0.229"` to
+`=1.0.230` (`Telegram/build/prepare/prepare.py`, stage `wallet-engine`):
+1.0.229 was yanked from crates.io, so a fresh `tdesktop_rust` build failed.
+Drop this once Telegram repins wallet-engine. Commands in `prepare.py` can't
+use PowerShell variables: it turns `$name` into `%name%`.
 
 GitHub's free Windows machines need four workarounds, all in the
 workflow - keep them: MSYS2's `pacman-key` reads a `CONFIG` variable (ours
 is `CALGRAM_CONFIG`); Release installs ATL for the v14.44 toolset
-(breakpad); the libraries stay at Telegram's C: path (the cache records
-it) while Calgram's own `out` folder is a junction to D: (C: has ~28 GB);
+(breakpad); the libraries (`D:\TBuild`) and Calgram's own `out` folder are
+on D:, because C: has ~28 GB and fills up (the libraries' path is part of
+their keys, so moving them rebuilds everything);
 and a 16-32 GB page file on D: (the Release compile runs out of memory
 otherwise). A Release build takes about 2.5 hours once libraries are
 cached, Debug about 70 minutes.

@@ -54,14 +54,15 @@ jobs:
     # attestations: GitHub signs a record that Calgram.exe was built here,
     # from this exact commit of the public code (build provenance).
     # Calgram: contents: read only - nothing is published anywhere.
+    # actions: write lets a long library build start its follow-up run.
     permissions:
+      actions: write
       contents: read
       id-token: write
       attestations: write
 
     env:
       CALGRAM_CONFIG: ${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || (github.ref == 'refs/heads/calgram' && 'Release' || 'Debug')) }}
-      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
       # Calgram: scheduled runs keep the library caches warm, nothing else.
       LIBS_ONLY: ${{ github.event_name == 'schedule' }}
 
@@ -90,6 +91,8 @@ jobs:
             if (Test-Path $path) { cmd /c "rmdir /s /q `"$path`" 2>nul" }
           }
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
+          $free = Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name): $([math]::Round($_.Free/1GB)) GB" }
+          Write-Host "::notice title=Free disk::$($free -join ', ')"
 
       # The Release compile ran out of memory (C1060 "out of heap space")
       # on the runner's 16 GB. A big page file on D: gives it room.
@@ -101,12 +104,13 @@ jobs:
           disk-root: "D:"
 
       - name: Prepare directories.
-        # Libraries stay at Telegram's path on C: - prepare.py resolves real
-        # paths and the cached libraries record them. Calgram's own build
-        # output goes to D: (see "Build output on D:").
+        # Calgram: on D:, not Telegram's %userprofile% on C:, which fills up
+        # in a fresh library build (four failed runs, 2026-12-10 to 12-22).
+        # Don't move it again without need: prepare.py resolves real paths
+        # and puts them in every library's key, so a move rebuilds them all.
         run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          mkdir D:\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild D:\TBuild
           echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
@@ -129,10 +133,15 @@ jobs:
 
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
 
-          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
-          echo "$SDK" >> CACHE_KEY.txt
-          echo "$CALGRAM_CONFIG" >> CACHE_KEY.txt
-          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+          # Calgram: Telegram's key has prepare.py's hash in it, so any edit
+          # there threw every library away. prepare.py keeps a key per
+          # library and rebuilds only the ones that changed, so the newest
+          # cache of the same config and SDK is always a good start. Qt has
+          # its version in the key: its folder is named after it, and old
+          # ones would pile up.
+          echo "CACHE_KEY=$CALGRAM_CONFIG-$SDK" >> $GITHUB_ENV
+          QT_HASH=$(sha256sum $TBUILD/$REPO_NAME/Telegram/build/qt_version.py | cut -c1-12)
+          echo "QT_CACHE_KEY=$CALGRAM_CONFIG-$SDK-$QT_HASH" >> $GITHUB_ENV
 
           git config --global user.email "calgram@localhost"
           git config --global user.name "Calgram CI"
@@ -190,14 +199,15 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: calgram-qt-${{ env.CACHE_KEY }}
-          restore-keys: calgram-qt-${{ env.CACHE_KEY }}-
+          key: calgram-qt-${{ env.QT_CACHE_KEY }}
+          restore-keys: calgram-qt-${{ env.QT_CACHE_KEY }}-
 
       - name: Fingerprint libraries before.
         shell: bash
         run: |
           fp() { find "$TBUILD/ThirdParty/cache_keys" "$LibrariesPath/cache_keys" -type f -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -c1-16; }
           echo "LIBS_BEFORE=$(fp)" >> $GITHUB_ENV
+          echo "LIBS_STARTED=$(date +%s)" >> $GITHUB_ENV
 
       # The prune below used to strip tlottie / wallet-engine / tdesktop_rust
       # (incl. the generated wallet_engine.cpp the app compiles) while their
@@ -267,7 +277,24 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: calgram-qt-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: calgram-qt-${{ env.QT_CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Calgram: a fresh library build takes hours, and the app then doesn't
+      # fit in GitHub's 6-hour limit. The libraries are saved by now, so a
+      # new run builds the app from them and this one stops here.
+      - name: App in a new run after a long library build.
+        if: env.LIBS_ONLY != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MINUTES=$(( ($(date +%s) - LIBS_STARTED) / 60 ))
+          echo "Libraries took $MINUTES minutes."
+          if [ "$MINUTES" -gt 150 ]; then
+            gh workflow run calgram-windows.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f config="$CALGRAM_CONFIG"
+            echo "LIBS_ONLY=true" >> $GITHUB_ENV
+            echo "::notice title=App in a new run::The libraries took $MINUTES minutes; a new run builds Calgram from them."
+          fi
 
       - name: API keys.
         if: env.LIBS_ONLY != 'true'

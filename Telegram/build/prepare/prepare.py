@@ -2081,9 +2081,12 @@ win_mac:
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
 win:
-    REM Calgram: serde 1.0.229, which this revision pins exactly, was yanked
-    REM from crates.io, so cargo can't resolve it. 1.0.230 is its fix.
-    powershell -NoProfile -Command "foreach ($f in 'Cargo.toml','bindgen\\wasm\\Cargo.toml') { (Get-Content $f) -replace '=1.0.229','=1.0.230' | Set-Content -Encoding ascii $f }"
+    # Calgram: serde 1.0.229, which this revision pins exactly, was yanked
+    # from crates.io, so cargo can't resolve it. 1.0.230 is its fix.
+    # No PowerShell variables: winFailOnEach turns a dollar name into a
+    # percent one. findstr fails the stage if the pin wasn't replaced.
+    powershell -NoProfile -Command "(Get-Content Cargo.toml) -replace '=1.0.229','=1.0.230' | Set-Content -Encoding ascii Cargo.toml"
+    findstr /C:"=1.0.230" Cargo.toml
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
