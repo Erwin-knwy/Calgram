@@ -47,7 +47,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Calgram x64 (${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || (github.ref == 'refs/heads/calgram' && 'Release' || 'Debug')) }})${{ github.event_name == 'schedule' && ' libraries only' || '' }}
+    name: Calgram x64 (${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || ((github.ref == 'refs/heads/calgram' || contains(github.event.head_commit.message, '[release]')) && 'Release' || 'Debug')) }})${{ github.event_name == 'schedule' && ' libraries only' || '' }}
     runs-on: windows-latest
     timeout-minutes: 360
 
@@ -62,7 +62,7 @@ jobs:
       attestations: write
 
     env:
-      CALGRAM_CONFIG: ${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || (github.ref == 'refs/heads/calgram' && 'Release' || 'Debug')) }}
+      CALGRAM_CONFIG: ${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || ((github.ref == 'refs/heads/calgram' || contains(github.event.head_commit.message, '[release]')) && 'Release' || 'Debug')) }}
       # Calgram: scheduled runs keep the library caches warm, nothing else.
       LIBS_ONLY: ${{ github.event_name == 'schedule' }}
 

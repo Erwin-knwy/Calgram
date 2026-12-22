@@ -78,7 +78,9 @@ live since CRM commit 5d6538c (2026-11-13):
 
 GitHub builds Calgram for free: **Actions -> Calgram Windows -> Run
 workflow** - or just push: a push to `calgram` builds **Release** (what
-agents get), a push to a `feature/...` branch builds Debug. The result is
+agents get), a push to a `feature/...` branch builds Debug, or Release when
+the last commit's message says `[release]` (it then uses `calgram`'s saved
+Release libraries). The result is
 `Calgram.exe` under the run's *Artifacts* (needs a GitHub login).
 
 **Builds are never public** (Erwin, 2026-12-14: a company app, the group's
