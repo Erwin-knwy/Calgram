@@ -25,6 +25,20 @@ void FillLeadActions(
 	not_null<Window::SessionController*> controller,
 	not_null<HistoryItem*> item);
 
+struct CallResult {
+	QString key;
+	QString label;
+};
+
+// A small bar: "Log this call on Bella Hotel?  Voicemail · Interested ·
+// Other". Only a click logs it.
+void OfferCallLog(
+	not_null<Window::SessionController*> controller,
+	MsgId messageId,
+	int64 leadId,
+	const QString &business,
+	const std::vector<CallResult> &results);
+
 // Main menu: "Follow-ups due (3)".
 void AddFollowUpsItem(
 	not_null<Ui::VerticalLayout*> menu,

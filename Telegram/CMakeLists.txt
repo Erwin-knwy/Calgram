@@ -519,10 +519,13 @@ PRIVATE
     calls/calls_window.h
     calgram/calgram_actions.cpp
     calgram/calgram_actions.h
+    calgram/calgram_build.h
     calgram/calgram_compose.cpp
     calgram/calgram_compose.h
     calgram/calgram_crm.cpp
     calgram/calgram_crm.h
+    calgram/calgram_desk.cpp
+    calgram/calgram_desk.h
     calgram/calgram_leads.cpp
     calgram/calgram_leads.h
     calgram/calgram_menu.cpp

@@ -7,6 +7,7 @@ See CALGRAM.md.
 #include "base/random.h"
 #include "base/timer.h"
 #include "calgram/calgram_crm.h"
+#include "calgram/calgram_desk.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "main/main_session.h"
@@ -216,8 +217,12 @@ private:
 		}
 		_listening = true;
 		_listeningSince = crl::now();
+		DeskEvent(_session, QString());
 		CrmListen(_session, crl::guard(this, [=](QJsonObject event) {
 			const auto kind = event.value(u"kind"_q).toString();
+			if (!kind.isEmpty()) {
+				DeskEvent(_session, kind);
+			}
 			if (kind == u"me"_q) {
 				_askTimer.callOnce(kAskDelay);
 			} else if (kind == u"build"_q) {

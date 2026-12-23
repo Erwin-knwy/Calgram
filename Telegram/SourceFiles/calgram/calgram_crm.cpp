@@ -12,6 +12,7 @@ See CALGRAM.md.
 #include "history/history_item.h"
 #include "main/main_session.h"
 
+#include <QtCore/QFile>
 #include <QtCore/QJsonObject>
 #include <QtCore/QUrl>
 #include <QtCore/QUrlQuery>
@@ -99,7 +100,72 @@ public:
 		});
 	}
 
+	void download(
+			const QString &path,
+			const QString &filePath,
+			int64 size,
+			Fn<void(bool)> done) {
+		// Asks for something small first, so the sign-in is a good one.
+		request({ .path = u"/api/calgram/download/info"_q, .done = [=](
+				int status,
+				QJsonDocument) {
+			if (status == 200) {
+				startDownload(path, filePath, size, done);
+			} else {
+				done(false);
+			}
+		} });
+	}
+
 private:
+	void startDownload(
+			const QString &path,
+			const QString &filePath,
+			int64 size,
+			Fn<void(bool)> done) {
+		const auto part = filePath + u".part"_q;
+		const auto file = std::make_shared<QFile>(part);
+		if (!file->open(QIODevice::WriteOnly)) {
+			LOG(("Calgram: couldn't write %1.").arg(part));
+			done(false);
+			return;
+		}
+		auto http = QNetworkRequest(
+			QUrl(QString::fromLatin1(kCrmUrl) + path));
+		http.setRawHeader("User-Agent", "Calgram");
+		http.setRawHeader("Authorization", "tma " + _initData.toUtf8());
+		http.setTransferTimeout(kSilenceTimeout);
+		const auto reply = _manager.get(http);
+		QObject::connect(reply, &QNetworkReply::readyRead, &_manager, [=] {
+			file->write(reply->readAll());
+		});
+		QObject::connect(reply, &QNetworkReply::finished, &_manager, [=] {
+			reply->deleteLater();
+			file->write(reply->readAll());
+			const auto written = file->size();
+			file->close();
+			const auto status = reply->attribute(
+				QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			const auto whole = (reply->error() == QNetworkReply::NoError)
+				&& (status == 200)
+				&& (written > 0)
+				&& (!size || written == size)
+				&& (file->error() == QFileDevice::NoError);
+			if (whole) {
+				QFile::remove(filePath);
+			}
+			const auto saved = whole && QFile::rename(part, filePath);
+			if (!saved) {
+				LOG(("Calgram: download %1 failed, %2, %3 bytes."
+					).arg(path
+					).arg(status
+					).arg(written));
+				QFile::remove(part);
+			}
+			done(saved);
+		});
+	}
+
 	void send(Pending pending) {
 		auto http = QNetworkRequest(
 			QUrl(QString::fromLatin1(kCrmUrl) + pending.path));
@@ -266,6 +332,15 @@ void CrmListen(
 		Fn<void(QJsonObject event)> event,
 		Fn<void()> closed) {
 	ClientFor(session).listen(std::move(event), std::move(closed));
+}
+
+void CrmDownload(
+		not_null<Main::Session*> session,
+		const QString &path,
+		const QString &filePath,
+		int64 size,
+		Fn<void(bool saved)> done) {
+	ClientFor(session).download(path, filePath, size, std::move(done));
 }
 
 void CrmInitData(

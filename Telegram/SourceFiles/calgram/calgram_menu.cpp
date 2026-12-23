@@ -7,6 +7,7 @@ See CALGRAM.md.
 #include "calgram/calgram_actions.h"
 #include "calgram/calgram_compose.h"
 #include "calgram/calgram_crm.h"
+#include "calgram/calgram_desk.h"
 #include "calgram/calgram_leads.h"
 #include "calgram/calgram_panel.h"
 #include "calgram/calgram_search.h"
@@ -390,6 +391,8 @@ void AddMainMenuItems(
 	) | rpl::on_next([=](bool enabled) {
 		SetCrmPanelEnabled(controller, enabled);
 	}, panel->lifetime());
+
+	AddDeskMenuItems(menu, controller);
 
 	const auto mine = Settings::AddButtonWithIcon(
 		menu,

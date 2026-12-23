@@ -42,6 +42,15 @@ void CrmListen(
 	Fn<void(QJsonObject event)> event,
 	Fn<void()> closed);
 
+// Saves a file from the CRM to filePath. done(false) if it didn't arrive
+// whole; then nothing is left there. size 0: not checked.
+void CrmDownload(
+	not_null<Main::Session*> session,
+	const QString &path,
+	const QString &filePath,
+	int64 size,
+	Fn<void(bool saved)> done);
+
 // The Telegram-signed sign-in itself, for the CRM panel. Empty if it
 // failed.
 void CrmInitData(

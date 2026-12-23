@@ -321,6 +321,15 @@ jobs:
             mklink /J %TBUILD%\%REPO_NAME%\out D:\calgram-out
           )
 
+      # Calgram: so it knows when the CRM has a newer one ("Update Calgram").
+      - name: Build number.
+        if: env.LIBS_ONLY != 'true'
+        shell: bash
+        run: |
+          FILE="$TBUILD/$REPO_NAME/Telegram/SourceFiles/calgram/calgram_build.h"
+          sed -i "s/kBuildNumber = 0;/kBuildNumber = $GITHUB_RUN_NUMBER;/" "$FILE"
+          grep "kBuildNumber = $GITHUB_RUN_NUMBER;" "$FILE"
+
       - name: Calgram build.
         if: env.LIBS_ONLY != 'true'
         run: |
@@ -400,7 +409,7 @@ jobs:
         name: Upload Calgram.
         if: env.LIBS_ONLY != 'true'
         with:
-          name: Calgram-${{ env.CALGRAM_CONFIG }}-${{ env.SHORT_SHA }}
+          name: Calgram-${{ env.CALGRAM_CONFIG }}-${{ github.run_number }}-${{ env.SHORT_SHA }}
           path: artifact\
           retention-days: 30
 

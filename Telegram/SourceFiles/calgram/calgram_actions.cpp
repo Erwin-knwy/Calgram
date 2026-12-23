@@ -17,6 +17,7 @@ See CALGRAM.md.
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/generic_box.h"
+#include "ui/toast/toast.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
@@ -38,6 +39,7 @@ namespace {
 
 constexpr auto kQuickResults = 8;
 constexpr auto kMaxScripts = 20;
+constexpr auto kOfferTime = crl::time(12 * 1000);
 constexpr auto kReloadAfter = crl::time(3600 * 1000);
 
 using Controller = not_null<Window::SessionController*>;
@@ -614,6 +616,30 @@ void TextRequest(
 	return std::make_unique<Ui::PopupMenu>(menu, st::popupMenuWithIcons);
 }
 
+// Every result but Do Not Call, which asks its own question.
+void OtherResultBox(
+		not_null<Ui::GenericBox*> box,
+		const QString &business,
+		Fn<void(QString)> done) {
+	box->setTitle(u"Log a call: "_q + business);
+	box->setWidth(st::boxWideWidth);
+	for (const auto &status : kStatuses) {
+		const auto key = QString::fromLatin1(status.key);
+		if (key == u"dnc"_q) {
+			continue;
+		}
+		box->verticalLayout()->add(object_ptr<Ui::SettingsButton>(
+			box,
+			rpl::single(QString::fromLatin1(status.label))
+		))->setClickedCallback([=] {
+			const auto chosen = done;
+			box->closeBox();
+			chosen(key);
+		});
+	}
+	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+}
+
 void FollowUpsBox(
 		not_null<Ui::GenericBox*> box,
 		Controller controller,
@@ -806,6 +832,66 @@ void FillLeadActions(
 			&st::menuIconChatBubble,
 			&st::menuIconChatBubble);
 	}
+}
+
+void OfferCallLog(
+		Controller controller,
+		MsgId messageId,
+		int64 leadId,
+		const QString &business,
+		const std::vector<CallResult> &results) {
+	const auto lead = ThreadLead{
+		.id = leadId,
+		.business = business,
+		.mine = true,
+	};
+	const auto prefix = u"internal:calgram_log/"_q;
+	const auto other = u"other"_q;
+	auto text = TextWithEntities{
+		u"Log this call on %1?\n"_q.arg(business),
+	};
+	for (const auto &result : results) {
+		text.append(tr::link(result.label, prefix + result.key));
+		text.append(u"   \u00B7   "_q);
+	}
+	text.append(tr::link(u"Other"_q, prefix + other));
+
+	using WeakToast = base::weak_ptr<Ui::Toast::Instance>;
+	static auto Shown = WeakToast();
+	if (const auto strong = Shown.get()) {
+		strong->hideAnimated();
+	}
+	const auto toast = std::make_shared<WeakToast>();
+	*toast = controller->showToast(Ui::Toast::Config{
+		.text = std::move(text),
+		.filter = crl::guard(controller, [=](
+				const ClickHandlerPtr &handler,
+				Qt::MouseButton button) {
+			const auto url = handler ? handler->url() : QString();
+			const auto strong = toast->get();
+			if (button != Qt::LeftButton
+				|| !strong
+				|| !url.startsWith(prefix)) {
+				return false;
+			}
+			*toast = nullptr; // A double click must not log twice.
+			strong->hideAnimated();
+			const auto key = url.mid(prefix.size());
+			if (key != other) {
+				LogCall(controller, messageId, lead, key, false);
+				return false;
+			}
+			controller->show(Box(
+				OtherResultBox,
+				business,
+				crl::guard(controller, [=](QString key) {
+					LogCall(controller, messageId, lead, key, true);
+				})));
+			return false;
+		}),
+		.duration = kOfferTime,
+	});
+	Shown = *toast;
 }
 
 void AddFollowUpsItem(
