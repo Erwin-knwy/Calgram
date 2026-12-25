@@ -19,8 +19,7 @@ namespace Calgram {
 
 // The CRM's everyday work on an office group message: log a call, status
 // and note on the user's own lead, #email and #text requests, confirming
-// a pick-up, a received call for a colleague, a #For_MO with the lead's
-// details. Posts are only typed.
+// a pick-up, a received call for a colleague. Posts are only typed.
 void FillLeadActions(
 	not_null<Ui::PopupMenu*> menu,
 	not_null<Window::SessionController*> controller,

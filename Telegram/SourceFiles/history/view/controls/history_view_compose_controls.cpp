@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "history/view/controls/history_view_bot_menu_button.h"
 
+#include "calgram/calgram_formo.h" // Calgram
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
 #include "base/options.h"
@@ -3286,6 +3287,13 @@ void ComposeControls::initField() {
 		return false;
 	});
 	InitMessageFieldFade(_field, _st.field.textBg);
+	Calgram::FillForMo( // Calgram
+		_field,
+		[=] { return _history; },
+		[=] {
+			const auto id = replyingToMessage().messageId.msg;
+			return id ? id : _topicRootId;
+		});
 	_field->setEditLinkCallback(
 		DefaultEditLinkCallback(_show, _field, &_st.boxField));
 	_field->setEditLanguageCallback(DefaultEditLanguageCallback(_show));

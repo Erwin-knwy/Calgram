@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_widget.h"
 
 #include "calgram/calgram_compose.h" // Calgram
+#include "calgram/calgram_formo.h" // Calgram
 #include "api/api_compose_with_ai.h"
 #include "api/api_editing.h"
 #include "api/api_bot.h"
@@ -588,6 +589,10 @@ HistoryWidget::HistoryWidget(
 		return false;
 	});
 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+	Calgram::FillForMo( // Calgram
+		_field.data(),
+		[=] { return _history; },
+		[=] { return replyTo().messageId.msg; });
 
 	setupFastButtonMode();
 	initAiButton();

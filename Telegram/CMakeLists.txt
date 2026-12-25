@@ -526,6 +526,10 @@ PRIVATE
     calgram/calgram_crm.h
     calgram/calgram_desk.cpp
     calgram/calgram_desk.h
+    calgram/calgram_formo.cpp
+    calgram/calgram_formo.h
+    calgram/calgram_formo_text.cpp
+    calgram/calgram_formo_text.h
     calgram/calgram_leads.cpp
     calgram/calgram_leads.h
     calgram/calgram_menu.cpp
