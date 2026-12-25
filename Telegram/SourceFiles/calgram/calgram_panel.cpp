@@ -35,7 +35,7 @@ See CALGRAM.md.
 namespace Calgram {
 namespace {
 
-constexpr auto kDefaultWidth = 440;
+constexpr auto kDefaultWidth = 560;
 constexpr auto kSignInAgainAfter = crl::time(60 * 1000);
 
 [[nodiscard]] QSettings &Settings() {
@@ -412,11 +412,15 @@ bool CrmPanelWanted(not_null<Window::SessionController*> controller) {
 
 std::shared_ptr<Window::SectionMemento> CrmPanelMemento(
 		not_null<Window::SessionController*> controller) {
-	if (!Settings().value(u"crm_panel_sized"_q).toBool()) {
-		Settings().setValue(u"crm_panel_sized"_q, true);
+	// Once per default: a wider one also reaches those who had the old one,
+	// and a column dragged wider than it stays as it is.
+	if (Settings().value(u"crm_panel_width"_q).toInt() < kDefaultWidth) {
+		Settings().setValue(u"crm_panel_width"_q, kDefaultWidth);
 		const auto width = style::ConvertScale(kDefaultWidth);
 		crl::on_main(controller, [=] {
-			Core::App().settings().setThirdColumnWidth(width);
+			auto &settings = Core::App().settings();
+			settings.setThirdColumnWidth(
+				std::max(settings.thirdColumnWidth(), width));
 			Core::App().saveSettingsDelayed();
 		});
 	}
