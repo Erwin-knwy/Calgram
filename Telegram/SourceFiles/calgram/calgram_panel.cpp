@@ -17,6 +17,7 @@ See CALGRAM.md.
 #include "mainwindow.h"
 #include "storage/storage_account.h"
 #include "ui/chat/attach/attach_bot_webview.h"
+#include "ui/toast/toast.h"
 #include "ui/widgets/labels.h"
 #include "webview/webview_embed.h"
 #include "webview/webview_interface.h"
@@ -440,6 +441,31 @@ void OpenInCrm(
 	} else {
 		OpenCrmPage(u"/app"_q + path);
 	}
+}
+
+void KeepOffCrmPanel(
+		not_null<Window::SessionController*> controller,
+		const base::weak_ptr<Ui::Toast::Instance> &toast) {
+	const auto strong = toast.get();
+	if (!strong) {
+		return;
+	}
+	// Its place is counted again on a resize, so it's checked each time.
+	const auto widget = strong->widget();
+	widget->geometryValue() | rpl::on_next([=](QRect geometry) {
+		const auto i = Panels().find(controller);
+		const auto parent = widget->parentWidget();
+		if (i == end(Panels()) || !i->second->isVisible() || !parent) {
+			return;
+		}
+		const auto skip = st::boxRowPadding.left() / 2;
+		const auto left = i->second->mapToGlobal(QPoint()).x()
+			- parent->mapToGlobal(QPoint()).x();
+		const auto x = std::max(left - skip - geometry.width(), skip);
+		if (x < geometry.x()) {
+			widget->move(x, geometry.y());
+		}
+	}, widget->lifetime());
 }
 
 void CrmThreadHidden(

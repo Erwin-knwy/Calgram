@@ -33,6 +33,7 @@ See CALGRAM.md.
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QUrl>
 
 namespace Calgram {
 namespace {
@@ -592,6 +593,39 @@ void TextRequest(
 	});
 }
 
+// The CRM fills in the lead's details, or only the post's own number and
+// email when it isn't about a lead this user can open.
+void ForMo(
+		Controller controller,
+		MsgId messageId,
+		int64 leadId,
+		const QString &number,
+		const QString &email) {
+	const auto encoded = [](const QString &value) {
+		return QString::fromLatin1(QUrl::toPercentEncoding(value));
+	};
+	CrmRequest(
+		&controller->session(),
+		(leadId
+			? u"/api/calgram/for-mo?lead=%1"_q.arg(leadId)
+			: u"/api/calgram/for-mo?number=%1&email=%2"_q.arg(
+				encoded(number),
+				encoded(email))),
+		{},
+		crl::guard(controller, [=](int status, QJsonDocument json) {
+			const auto text = json.object().value(u"text"_q).toString();
+			if (status != 200 || text.isEmpty()) {
+				controller->showToast(CrmError(status, json));
+				return;
+			}
+			PrefillReply(
+				controller,
+				controller->session().data().history(OfficePeerId()),
+				messageId,
+				text);
+		}));
+}
+
 // John's "Thu 12th - 10 to 2": what the agent answers "Confirmed" to.
 [[nodiscard]] QString OfferedWindow(const QString &text) {
 	static const auto window = QRegularExpression(
@@ -832,6 +866,15 @@ void FillLeadActions(
 			&st::menuIconChatBubble,
 			&st::menuIconChatBubble);
 	}
+	menu->addAction(u"#For_MO"_q, [=] {
+		if (lead && lead->mine) {
+			WithMyLead(controller, id, [=](ThreadLead lead) {
+				ForMo(controller, id, lead.id, QString(), QString());
+			});
+		} else {
+			ForMo(controller, id, leadId, postNumber, postEmail);
+		}
+	}, &st::menuIconShop);
 }
 
 void OfferCallLog(

@@ -90,6 +90,7 @@ struct ScriptTags {
 		u"email"_q,
 		u"text"_q,
 		u"DNC_list"_q,
+		u"For_MO"_q,
 		u"ReceivedCall"_q,
 		u"MissedCall"_q,
 		u"rest"_q,

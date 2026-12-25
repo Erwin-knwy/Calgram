@@ -6,6 +6,12 @@ See CALGRAM.md.
 
 class History;
 
+#include "base/weak_ptr.h"
+
+namespace Ui::Toast {
+class Instance;
+} // namespace Ui::Toast
+
 namespace Window {
 class SectionMemento;
 class SessionController;
@@ -31,6 +37,12 @@ void SetCrmPanelEnabled(
 void OpenInCrm(
 	not_null<Window::SessionController*> controller,
 	const QString &path);
+
+// A toast is centered in the whole window, and the panel's browser covers
+// what's under it: keeps the toast to the left of the panel.
+void KeepOffCrmPanel(
+	not_null<Window::SessionController*> controller,
+	const base::weak_ptr<Ui::Toast::Instance> &toast);
 
 // The thread shown in the chat, for the panel's "This thread".
 void CrmThreadShown(

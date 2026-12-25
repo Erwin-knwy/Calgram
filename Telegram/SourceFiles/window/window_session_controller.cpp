@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "apiwrap.h"
+#include "calgram/calgram_panel.h" // Calgram
 #include "calgram/calgram_search.h" // Calgram
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
@@ -1673,19 +1674,25 @@ void SessionNavigation::searchMessages(
 
 auto SessionNavigation::showToast(Ui::Toast::Config &&config)
 -> base::weak_ptr<Ui::Toast::Instance> {
-	return uiShow()->showToast(std::move(config));
+	const auto result = uiShow()->showToast(std::move(config));
+	Calgram::KeepOffCrmPanel(parentController(), result); // Calgram
+	return result;
 }
 
 auto SessionNavigation::showToast(const QString &text, crl::time duration)
 -> base::weak_ptr<Ui::Toast::Instance> {
-	return uiShow()->showToast(text, duration);
+	const auto result = uiShow()->showToast(text, duration);
+	Calgram::KeepOffCrmPanel(parentController(), result); // Calgram
+	return result;
 }
 
 auto SessionNavigation::showToast(
 	TextWithEntities &&text,
 	crl::time duration)
 -> base::weak_ptr<Ui::Toast::Instance> {
-	return uiShow()->showToast(std::move(text), duration);
+	const auto result = uiShow()->showToast(std::move(text), duration);
+	Calgram::KeepOffCrmPanel(parentController(), result); // Calgram
+	return result;
 }
 
 std::shared_ptr<ChatHelpers::Show> SessionNavigation::uiShow() {
