@@ -84,11 +84,26 @@ GitHub builds Calgram for free: **Actions -> Calgram Windows -> Run
 workflow** - or just push: a push to `calgram` builds **Release** (what
 agents get), a push to a `feature/...` branch builds Debug, or Release when
 the last commit's message says `[release]` (it then uses `calgram`'s saved
-Release libraries). The result is
-`Calgram.exe` under the run's *Artifacts* (needs a GitHub login).
+Release libraries). The result is a **sealed** (encrypted) file under the
+run's *Artifacts*.
 
 **Builds are never public** (Erwin, 2026-12-14: a company app, the group's
 and users' data must not leak). Nothing is published on the Releases page.
+This repo is public, so any GitHub user can download a run's artifacts: the
+workflow seals each build with `tools/calgram_build_seal.crt`, and only the
+private key on Erwin's Mac (`~/.calgram-keys`) opens it.
+`tools/calgram_release.sh <file>.sealed` opens it, checks its fingerprint and
+makes the agents' zip and its signature (`.zip.sig`).
+
+**Updates are signed** (2026-12-29). Calgram offers an update only when the CRM
+gives a signature with it, and keeps the download only when the signature fits
+that file and its name (`calgram/calgram_signature.*`; test:
+`tools/calgram_signature_test`). A build without its `.sig` in `data/calgram/`
+is never offered. Builds up to 49 don't check signatures.
+
+**Outside GitHub actions** are locked to a commit we read, not a tag or branch.
+Read the new code before moving one.
+
 Agents get a build from the CRM only: the zip goes into the CRM server's
 `data/calgram/` folder and agents download it from the CRM sidebar's
 **Download Calgram** (signed-in agents only). The steps are in the CRM

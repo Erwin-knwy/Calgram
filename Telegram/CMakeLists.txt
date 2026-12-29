@@ -538,6 +538,8 @@ PRIVATE
     calgram/calgram_panel.h
     calgram/calgram_search.cpp
     calgram/calgram_search.h
+    calgram/calgram_signature.cpp
+    calgram/calgram_signature.h
     calgram/calgram_text.cpp
     calgram/calgram_text.h
     calgram/calgram_theme.cpp

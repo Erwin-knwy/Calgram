@@ -10,6 +10,7 @@ See CALGRAM.md.
 #include "calgram/calgram_build.h"
 #include "calgram/calgram_crm.h"
 #include "calgram/calgram_panel.h"
+#include "calgram/calgram_signature.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/core_settings.h"
@@ -36,6 +37,7 @@ See CALGRAM.md.
 
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
@@ -197,6 +199,7 @@ private:
 	std::vector<std::unique_ptr<Popup>> _popups;
 	crl::time _updateCheckedAt = 0;
 	QString _updateName;
+	QByteArray _updateSignature;
 	int64 _updateSize = 0;
 	bool _asking = false;
 	bool _started = false;
@@ -436,10 +439,19 @@ void Desk::checkForUpdate() {
 		QByteArray(),
 		crl::guard(this, [=](int status, QJsonDocument json) {
 			const auto info = json.object();
-			if (status == 200
-				&& info.value(u"build"_q).toInt() > kBuildNumber) {
-				_updateName = QFileInfo(
-					info.value(u"name"_q).toString()).fileName();
+			const auto name = QFileInfo(
+				info.value(u"name"_q).toString()).fileName();
+			// From the name, because that is what's signed.
+			const auto build = name.section(QChar('-'), 1, 1).toInt();
+			const auto signature = QByteArray::fromBase64(
+				info.value(u"signature"_q).toString().toLatin1());
+			if (status == 200 && build > kBuildNumber) {
+				if (signature.isEmpty()) {
+					LOG(("Calgram: the new build isn't signed, not offered."));
+					return;
+				}
+				_updateSignature = signature;
+				_updateName = name;
 				_updateSize = int64(info.value(u"size"_q).toDouble());
 				offerUpdate();
 			}
@@ -494,6 +506,8 @@ void Desk::update(not_null<Window::SessionController*> controller) {
 	QDir().mkpath(folder);
 	const auto path = QDir(folder).absoluteFilePath(_updateName);
 	const auto weak = base::make_weak(controller);
+	const auto name = _updateName;
+	const auto signature = _updateSignature;
 	CrmDownload(
 		_session,
 		u"/api/calgram/download"_q,
@@ -501,12 +515,22 @@ void Desk::update(not_null<Window::SessionController*> controller) {
 		_updateSize,
 		crl::guard(this, [=](bool saved) {
 			_downloading = false;
+			const auto good = saved
+				&& UpdateSignatureGood(path, name, signature);
+			if (saved && !good) {
+				LOG(("Calgram: %1 has a wrong signature, removed.").arg(name));
+				QFile::remove(path);
+			}
 			const auto strong = weak.get();
 			if (!strong) {
 				return;
 			} else if (!saved) {
 				strong->showToast(
 					u"Couldn't download it. Try again from the menu."_q);
+				return;
+			} else if (!good) {
+				strong->showToast(
+					u"This download isn't a real Calgram update, so it was removed. Tell Erwin."_q);
 				return;
 			}
 			strong->show(Ui::MakeConfirmBox({
