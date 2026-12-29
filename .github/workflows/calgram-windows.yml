@@ -14,8 +14,10 @@ name: Calgram Windows
 #   - a push with no file changes (an empty commit) starts no build here:
 #     use Run workflow, or push a real change.
 #   - Calgram: builds are never public (Erwin, 2026-12-14: a company app).
-#     The build stays a run artifact (GitHub login needed); agents get it
-#     from the CRM's Download Calgram only. Nothing goes on Releases.
+#     The repo is public, so any GitHub user can download a run's
+#     artifacts: the build is sealed (encrypted) before it is uploaded, and
+#     only the key on Erwin's Mac opens it (tools/calgram_release.sh).
+#     Agents get it from the CRM's Download Calgram only.
 #   - Calgram: GitHub drops a cache after 7 days unused, and then the next
 #     build rebuilds every library (hours). The scheduled runs below build
 #     only the libraries on calgram, twice a week for Debug and for
@@ -47,7 +49,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Calgram x64 (${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || (github.ref == 'refs/heads/calgram' && 'Release' || 'Debug')) }})${{ github.event_name == 'schedule' && ' libraries only' || '' }}
+    name: Calgram x64 (${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || ((github.ref == 'refs/heads/calgram' || contains(github.event.head_commit.message, '[release]')) && 'Release' || 'Debug')) }})${{ github.event_name == 'schedule' && ' libraries only' || '' }}
     runs-on: windows-latest
     timeout-minutes: 360
 
@@ -62,7 +64,7 @@ jobs:
       attestations: write
 
     env:
-      CALGRAM_CONFIG: ${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || (github.ref == 'refs/heads/calgram' && 'Release' || 'Debug')) }}
+      CALGRAM_CONFIG: ${{ (inputs.config || (github.event.schedule == '23 10 * * 1,4' && 'Debug') || ((github.ref == 'refs/heads/calgram' || contains(github.event.head_commit.message, '[release]')) && 'Release' || 'Debug')) }}
       # Calgram: scheduled runs keep the library caches warm, nothing else.
       LIBS_ONLY: ${{ github.event_name == 'schedule' }}
 
@@ -97,7 +99,9 @@ jobs:
       # The Release compile ran out of memory (C1060 "out of heap space")
       # on the runner's 16 GB. A big page file on D: gives it room.
       - name: Larger page file.
-        uses: al-cheb/configure-pagefile-action@v1.5
+        # Outside actions are locked to a commit we read (2026-12-29): a tag or
+        # a branch can be changed by its owner at any time.
+        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
         with:
           minimum-size: 16GB
           maximum-size: 32GB
@@ -123,6 +127,19 @@ jobs:
         with:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      # Now, not after hours of building.
+      - name: Can we seal a build?
+        if: env.LIBS_ONLY != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl version
+          echo test > "$RUNNER_TEMP/seal-test"
+          openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER \
+            -in "$RUNNER_TEMP/seal-test" -out "$RUNNER_TEMP/seal-test.sealed" \
+            "$TBUILD/$REPO_NAME/tools/calgram_build_seal.crt"
+          test -s "$RUNNER_TEMP/seal-test.sealed"
 
       - name: First set up.
         shell: bash
@@ -162,7 +179,7 @@ jobs:
           if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { exit $p.ExitCode }
           Get-ChildItem "$vs\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h"
 
-      - uses: Eden-CI/msvc-dev-cmd@master
+      - uses: Eden-CI/msvc-dev-cmd@1bd71f95d6f3d1b2b3395b335cc63bcdc90cf223 # master, 2026-04-01
         name: Native Tools Command Prompt.
         with:
           arch: x64
@@ -396,13 +413,27 @@ jobs:
         with:
           subject-path: artifact/Calgram.exe
 
+      # Calgram: only the sealed file is uploaded. To open it:
+      # tools/calgram_release.sh on Erwin's Mac.
+      - name: Seal it.
+        if: env.LIBS_ONLY != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME="Calgram-$GITHUB_RUN_NUMBER-$SHORT_SHA"
+          tar -czf build.tgz -C artifact Calgram.exe Calgram.exe.sha256.txt
+          mkdir sealed
+          openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER \
+            -in build.tgz -out "sealed/$NAME.sealed" \
+            "$TBUILD/$REPO_NAME/tools/calgram_build_seal.crt"
+          rm build.tgz
+          ls -l sealed
+
       - uses: actions/upload-artifact@v7
-        name: Upload Calgram.
+        name: Upload the sealed build.
         if: env.LIBS_ONLY != 'true'
         with:
-          name: Calgram-${{ env.CALGRAM_CONFIG }}-${{ env.SHORT_SHA }}
-          path: artifact\
+          name: sealed-${{ env.CALGRAM_CONFIG }}-${{ github.run_number }}-${{ env.SHORT_SHA }}
+          path: sealed\
+          if-no-files-found: error
           retention-days: 30
-
-      # Calgram: no "Publish on the Releases page" step any more. Builds are
-      # never public; see the top of this file.
