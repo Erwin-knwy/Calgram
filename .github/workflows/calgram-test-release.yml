@@ -1,33 +1,63 @@
-name: Calgram releases cleanup
+name: Calgram public builds cleanup
 
-# Erwin (2026-12-14): Calgram builds must not be public downloads. Agents
-# get them from the CRM, behind its login. This removes the public
-# releases named below (and their tags). Push to a publish/... branch to
-# run it.
+# Erwin (2026-12-14, 2026-12-29): Calgram builds must not be public
+# downloads. This repo is public, so any GitHub user can download a run's
+# artifacts. This keeps build 49 sealed (only the key on Erwin's Mac opens
+# it) and then deletes every build that was uploaded open. New builds are
+# sealed by calgram-windows.yml itself. Push to a publish/... branch to run it.
 
 on:
   push:
     branches: ['publish/**']
 
 env:
-  REMOVE: calgram-ecce452 calgram-3fad264
+  KEEP: Calgram-Release-49-c9b1e32
+  SEALED: Calgram-49-c9b1e32.sealed
 
 jobs:
-  remove:
+  cleanup:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Remove the public releases.
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v7
+
+      - name: Seal the build to keep.
+        id: keep
         run: |
           set -euo pipefail
-          for tag in $REMOVE; do
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-              echo "Removed $tag"
-            else
-              echo "Not there: $tag"
-            fi
-          done
+          ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.name == \"$KEEP\" and .expired == false) | .id" | head -1)
+          [ -n "$ID" ] || { echo "Already gone: $KEEP"; exit 0; }
+          mkdir open sealed
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > open.zip
+          unzip -q open.zip -d open
+          (cd open && sha256sum -c <(sed 's# \*\?artifact/# #' Calgram.exe.sha256.txt))
+          tar -czf build.tgz -C open Calgram.exe Calgram.exe.sha256.txt
+          openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER \
+            -in build.tgz -out "sealed/$SEALED" tools/calgram_build_seal.crt
+          test "$(stat -c %s "sealed/$SEALED")" -gt "$(stat -c %s build.tgz)"
+          echo "sealed=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.keep.outputs.sealed == 'true'
+        with:
+          name: sealed-Release-49-c9b1e32
+          path: sealed/
+          if-no-files-found: error
+          retention-days: 90
+
+      # Only reached when the step above worked.
+      - name: Delete every open build.
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | test("^Calgram-(Debug|Release)-")) | "\(.id) \(.name)"' > list.txt
+          cat list.txt
+          while read -r id name; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            echo "Deleted $name"
+          done < list.txt
